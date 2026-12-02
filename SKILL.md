@@ -254,7 +254,7 @@ $ADM add-group <chat_id> <name> [mode]        # Add group (mode: mention|smart)
 $ADM remove-group <chat_id>                   # Remove a group
 $ADM set-group-policy <disabled|allowlist|open>  # Set group policy
 $ADM set-group-mode <chat_id> <mention|smart> # Set group mode
-$ADM set-group-allowfrom <chat_id> <id1,id2>  # Set per-group allowed senders
+$ADM set-group-allowfrom <chat_id> <id1> [id2 ...]  # Set per-group allowed senders
 $ADM set-group-history-limit <chat_id> <n>    # Set per-group context message limit
 
 # Legacy aliases (backward-compatible, map to commands above)
