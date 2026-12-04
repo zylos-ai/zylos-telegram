@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { sessionGroupFromEndpoint } from './session-group.js';
+import { currentInboundReceipt } from './dedupe.js';
 
 export function getC4ReceivePath() {
   return path.join(process.env.ZYLOS_DIR || path.join(process.env.HOME, 'zylos'),
@@ -91,6 +92,8 @@ function neverStarted(error) {
  * @param {object} [opts]
  * @param {number} [opts.retryDelayMs=2000]
  * @param {function} [opts.onDone] - Test hook: called with the final outcome
+ *   ('sent' | 'committed' | 'rejected' | 'uncertain' | 'failed'). The receipt of the
+ *   inbound message being handled (see dedupe.js) is settled with the same outcome.
  */
 export function sendToC4(source, endpoint, content, onReject, { retryDelayMs = 2000, onDone } = {}) {
   if (!content) {
@@ -98,7 +101,12 @@ export function sendToC4(source, endpoint, content, onReject, { retryDelayMs = 2
     return;
   }
   const sessionGroup = sessionGroupFromEndpoint(endpoint);
-  const done = outcome => { if (onDone) onDone(outcome); };
+  // The inbound message this call passes on is remembered as seen only once C4 has it.
+  const receipt = currentInboundReceipt();
+  const done = outcome => {
+    receipt?.settle(outcome);
+    if (onDone) onDone(outcome);
+  };
 
   const run = cb => execFile(process.execPath,
     [getC4ReceivePath(), ...buildC4ReceiveArgs({ source, endpoint, content, sessionGroup })],

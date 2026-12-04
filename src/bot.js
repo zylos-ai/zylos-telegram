@@ -26,6 +26,8 @@ import {
   getGroupName, addGroup
 } from './lib/auth.js';
 import { downloadPhoto, downloadDocument, downloadVoice } from './lib/media.js';
+import { forwardTag } from './lib/forward.js';
+import { createDeduper, withInboundReceipt } from './lib/dedupe.js';
 import { redactSecrets, redactUrlCreds } from './lib/redact.js';
 import {
   logAndRecord, ensureReplay,
@@ -63,6 +65,22 @@ if (proxyUrl) {
 }
 
 const bot = new Telegraf(botToken, botOptions);
+
+// The same Telegram message (chat id + message id) enters only once, even if
+// Telegram delivers the update again (e.g. after a restart). Its key is written
+// to disk only after C4 has taken the message (sendToC4 settles the receipt), so
+// a message whose handling was cut short by a restart still gets through.
+const inboundDedupe = createDeduper({ file: path.join(DATA_DIR, 'seen-messages.log') });
+bot.on('message', (ctx, next) => {
+  const message = ctx.message;
+  const receipt = inboundDedupe.claim(message.chat?.id, message.message_id);
+  if (!receipt) {
+    console.log(`[telegram] Duplicate delivery of message ${message.message_id} in chat ${message.chat?.id}, skipped`);
+    return undefined;
+  }
+  return withInboundReceipt(receipt, next);
+});
+
 registerTopicHandlers(bot, loadConfig, DATA_DIR);
 
 const TRANSCRIBE_SCRIPT = path.join(process.env.HOME, 'zylos/bin/transcribe');
@@ -445,6 +463,7 @@ function handleText(ctx, text) {
     startTypingIndicator(chatId, correlationId, threadId);
 
     const msg = formatMessage({
+      forwardTag: forwardTag(ctx.message),
       chatType: 'private',
       userName,
       text,
@@ -523,6 +542,7 @@ function handleText(ctx, text) {
 
     const sendReplyOpts = threadId ? { message_thread_id: threadId } : {};
     sendGroupToC4(endpoint, {
+      forwardTag: forwardTag(ctx.message),
       chatType,
       groupName,
       userName,
@@ -619,6 +639,7 @@ bot.on('photo', async (ctx) => {
     startTypingIndicator(chatId, correlationId, threadId);
 
     const msg = formatMessage({
+      forwardTag: forwardTag(ctx.message),
       chatType: 'private',
       userName,
       text,
@@ -681,6 +702,7 @@ bot.on('photo', async (ctx) => {
     startTypingIndicator(chatId, correlationId, threadId);
 
     sendGroupToC4(endpoint, {
+      forwardTag: forwardTag(ctx.message),
       chatType,
       groupName: getGroupName(config, chatId, ctx.chat.title),
       userName,
@@ -706,6 +728,7 @@ bot.on('photo', async (ctx) => {
     startTypingIndicator(chatId, correlationId, threadId, { typing: false });
 
     sendGroupToC4(endpoint, {
+      forwardTag: forwardTag(ctx.message),
       chatType,
       groupName: getGroupName(config, chatId, ctx.chat.title),
       userName,
@@ -789,6 +812,7 @@ async function handleFileMedia(ctx) {
     startTypingIndicator(chatId, correlationId, threadId);
 
     const msg = formatMessage({
+      forwardTag: forwardTag(ctx.message),
       chatType: 'private',
       userName,
       text,
@@ -847,6 +871,7 @@ async function handleFileMedia(ctx) {
     startTypingIndicator(chatId, correlationId, threadId);
 
     sendGroupToC4(endpoint, {
+      forwardTag: forwardTag(ctx.message),
       chatType,
       groupName: getGroupName(config, chatId, ctx.chat.title),
       userName,
@@ -872,6 +897,7 @@ async function handleFileMedia(ctx) {
     startTypingIndicator(chatId, correlationId, threadId, { typing: false });
 
     sendGroupToC4(endpoint, {
+      forwardTag: forwardTag(ctx.message),
       chatType,
       groupName: getGroupName(config, chatId, ctx.chat.title),
       userName,
@@ -963,6 +989,7 @@ bot.on('voice', async (ctx) => {
 
     const endpoint = endpointFromCtx(ctx);
     const msg = formatMessage({
+      forwardTag: forwardTag(ctx.message),
       chatType: 'private',
       userName,
       text,
@@ -1041,6 +1068,7 @@ bot.on('voice', async (ctx) => {
   const endpoint = endpointFromCtx(ctx);
   const correlationId = `${chatId}:${messageId}`;
   sendGroupToC4(endpoint, {
+    forwardTag: forwardTag(ctx.message),
     chatType,
     groupName: getGroupName(config, chatId, ctx.chat.title),
     userName,

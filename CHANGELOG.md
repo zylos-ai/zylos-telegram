@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Forwarded messages now say so: the text passed on starts with one line `[转发自 X]`, where X is the original sender's name, or the original chat or channel title (with the author signature when there is one), or `未知来源` when Telegram gives neither. Messages that are not forwards are passed on exactly as before. The tag is a fact for the agent; whether the forwarded content matters is left to the agent.
+
+### Fixed
+- The same Telegram message (same chat and message id) delivered more than once, for example again after a restart, is now passed on only once. A different message, or the same message id in another chat, is never dropped. A message is recorded as seen only after C4 has taken it, so a message whose handling was cut short by a restart still gets through when Telegram delivers it again. Seen keys are kept bounded in `seen-messages.log` in the component data directory.
+
 ## [0.8.2] - 2026-11-27
 
 ### Fixed
