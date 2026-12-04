@@ -27,7 +27,7 @@ import {
 } from './lib/auth.js';
 import { downloadPhoto, downloadDocument, downloadVoice } from './lib/media.js';
 import { forwardTag } from './lib/forward.js';
-import { createDeduper } from './lib/dedupe.js';
+import { createDeduper, withInboundReceipt } from './lib/dedupe.js';
 import { redactSecrets, redactUrlCreds } from './lib/redact.js';
 import {
   logAndRecord, ensureReplay,
@@ -67,15 +67,18 @@ if (proxyUrl) {
 const bot = new Telegraf(botToken, botOptions);
 
 // The same Telegram message (chat id + message id) enters only once, even if
-// Telegram delivers the update again (e.g. after a restart).
+// Telegram delivers the update again (e.g. after a restart). Its key is written
+// to disk only after C4 has taken the message (sendToC4 settles the receipt), so
+// a message whose handling was cut short by a restart still gets through.
 const inboundDedupe = createDeduper({ file: path.join(DATA_DIR, 'seen-messages.log') });
 bot.on('message', (ctx, next) => {
   const message = ctx.message;
-  if (inboundDedupe.isDuplicate(message.chat?.id, message.message_id)) {
+  const receipt = inboundDedupe.claim(message.chat?.id, message.message_id);
+  if (!receipt) {
     console.log(`[telegram] Duplicate delivery of message ${message.message_id} in chat ${message.chat?.id}, skipped`);
     return undefined;
   }
-  return next();
+  return withInboundReceipt(receipt, next);
 });
 
 registerTopicHandlers(bot, loadConfig, DATA_DIR);
