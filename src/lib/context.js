@@ -7,6 +7,7 @@ import path from 'path';
 import { DATA_DIR, loadConfig } from './config.js';
 import { getHistoryKey, historyKeyToLogFile, escapeXml } from './utils.js';
 import { recordPending } from './pending-context.js';
+import { withForwardTag } from './forward.js';
 
 const LOGS_DIR = path.join(DATA_DIR, 'logs');
 fs.mkdirSync(LOGS_DIR, { recursive: true });
@@ -202,7 +203,7 @@ export function formatMessage(opts) {
   const {
     chatType, groupName, userName, text,
     contextMessages, quotedContent, mediaPath, isThread,
-    smartHint, omittedContextCount = 0
+    smartHint, omittedContextCount = 0, forwardTag = null
   } = opts;
 
   // Prefix
@@ -238,7 +239,9 @@ export function formatMessage(opts) {
   }
 
   // Current message
-  parts.push(`<current-message>\n${escapeXml(userName)} said: ${escapeXml(text)}\n</current-message>`);
+  // A forwarded message carries a one-line fact tag ahead of its body (forward.js)
+  const body = withForwardTag(text, forwardTag);
+  parts.push(`<current-message>\n${escapeXml(userName)} said: ${escapeXml(body)}\n</current-message>`);
 
   let message = parts.join('');
 
