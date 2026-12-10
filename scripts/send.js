@@ -89,13 +89,9 @@ function apiRequest(method, params, uploads) {
     for (const [field, { path: file, name }] of uploads) {
       args.push('-F', `${field}=@${quoteMultipart(file)};filename=${quoteMultipart(name)}`);
     }
-    try {
-      result = curlSync(args, url, {
-        encoding: 'utf8', timeout: 35000, proxy: PROXY_URL, formStrings: params,
-      });
-    } catch (cause) {
-      throw new Error('Telegram attachment upload transport failed', { cause });
-    }
+    result = curlSync(args, url, {
+      encoding: 'utf8', timeout: 35000, proxy: PROXY_URL, formStrings: params,
+    });
   } else if (params.photo || params.document) {
     const filePath = params.photo || params.document;
     const fieldName = params.photo ? 'photo' : 'document';
@@ -376,7 +372,9 @@ async function sendAttachments() {
     }
   } catch (cause) {
     const confirmed = groupsSent ? `groups 1–${groupsSent} (attachments 1–${filesSent})` : 'no attachment groups';
-    throw new Error(`Confirmed delivered: ${confirmed}, ${textChunksSent} separate text chunks. Delivery of the current request may be unconfirmed. ${cause.message}`,
+    // A failed curl command can include local upload paths in its error message.
+    const detail = Object.hasOwn(cause, 'status') ? 'Telegram curl transport failed' : cause.message;
+    throw new Error(`Confirmed delivered: ${confirmed}, ${textChunksSent} separate text chunks. Delivery of the current request may be unconfirmed. ${detail}`,
       { cause });
   }
 }

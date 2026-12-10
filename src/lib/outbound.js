@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const PACKET_FIELDS = ['version', 'c4_id', 'channel', 'endpoint_id', 'session_group', 'content', 'attachments'];
 const MAX_C4_ID = 9223372036854775807n;
 
 function validId(id) {
@@ -29,8 +28,7 @@ export function readOutbound(argv) {
   }
   if (!packet || packet.version !== 1 || packet.channel !== 'telegram' || !validId(packet.c4_id)
     || !(packet.endpoint_id === null || typeof packet.endpoint_id === 'string')
-    || typeof packet.session_group !== 'string' || typeof packet.content !== 'string'
-    || Object.keys(packet).some(key => !PACKET_FIELDS.includes(key))) {
+    || typeof packet.session_group !== 'string' || typeof packet.content !== 'string') {
     throw new Error('Invalid Telegram C4 delivery packet');
   }
   const attachments = Object.hasOwn(packet, 'attachments') ? packet.attachments : [];

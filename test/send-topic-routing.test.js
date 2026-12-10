@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 // bot's internal record-outgoing endpoint.
 const sendScript = fileURLToPath(new URL('../scripts/send.js', import.meta.url));
 let root, curlLog, server, records, port;
+let sender, senderDone;
 
 beforeEach(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'tg-send-topic-'));
@@ -28,11 +29,14 @@ const url = (config.match(/^url = "(.*)"$/m) || [])[1];
 const body = (config.match(/^data-binary = "(.*)"$/m) || [])[1];
 const data = body === undefined ? undefined : body.replace(/\\\\(.)/g, '$1');
 const seen = [...(url ? [url] : []), ...argv, ...(data === undefined ? [] : ['-d', data])];
+const logPath = process.env.TG_TEST_CURL_LOG;
+if (fs.statSync(logPath, { throwIfNoEntry: false })?.size > 65536) process.exit(1);
 fs.appendFileSync(process.env.TG_TEST_CURL_LOG, JSON.stringify(seen) + '\\n');
 fs.appendFileSync(process.env.TG_TEST_CURL_LOG + '.argv', JSON.stringify(argv) + '\\n');
 fs.appendFileSync(process.env.TG_TEST_CURL_LOG + '.config', JSON.stringify(config) + '\\n');
 const responses = JSON.parse(process.env.TG_TEST_RESPONSES || '[]');
 const index = fs.readFileSync(process.env.TG_TEST_CURL_LOG, 'utf8').trim().split('\\n').length - 1;
+if (Number.isInteger(responses[index])) process.exit(responses[index]);
 if (responses[index]) {
   const response = responses[index];
   process.stdout.write(JSON.stringify(response) + '\\n' + response.error_code);
@@ -70,22 +74,28 @@ globalThis.fetch = (url, options) => {
 });
 
 afterEach(async () => {
+  sender?.kill('SIGKILL');
+  await senderDone;
   await new Promise(resolve => server.close(resolve));
   fs.rmSync(root, { recursive: true, force: true });
 });
 
 function runSend(endpoint, message, env = {}, stdin) {
-  return new Promise(resolve => {
+  senderDone = new Promise(resolve => {
     const args = stdin === undefined ? [endpoint, message] : [];
-    const child = execFile(process.execPath, ['--import', path.join(root, 'fetch.mjs'), sendScript, ...args], {
+    const child = sender = execFile(process.execPath, ['--import', path.join(root, 'fetch.mjs'), sendScript, ...args], {
       env: { ...process.env, HOME: root, TELEGRAM_BOT_TOKEN: 'fixture-token',
         TELEGRAM_PROXY_URL: '', TG_TEST_CURL_LOG: curlLog, TG_TEST_PORT: String(port),
         PATH: `${path.join(root, 'bin')}${path.delimiter}${process.env.PATH}`, ...env },
-      timeout: 10000,
-    }, (error, stdout, stderr) => resolve({ code: error?.code ?? 0, stdout, stderr }));
+      timeout: 10000, killSignal: 'SIGKILL', maxBuffer: 65536,
+    }, (error, stdout, stderr) => {
+      sender = null;
+      resolve({ code: error?.code ?? (error ? 1 : 0), stdout, stderr });
+    });
     child.stdin.on('error', () => {});
     child.stdin.end(stdin);
   });
+  return senderDone;
 }
 
 function runPacket(content, attachments, { env, ...overrides } = {}) {
@@ -218,6 +228,21 @@ describe('C4 stdin delivery', () => {
     expect((await runPacket('ordinary text')).code).toBe(0);
     expect(JSON.parse(calls()[0].at(-1))).toMatchObject({ text: 'ordinary text', message_thread_id: 162 });
   });
+
+  it('accepts additional top-level fields on a version 1 packet', async () => {
+    expect((await runPacket('ordinary text', undefined, { extra_metadata: { enabled: true } })).code).toBe(0);
+    expect(calls()).toHaveLength(1);
+    expect(JSON.parse(calls()[0].at(-1)).text).toBe('ordinary text');
+  });
+
+  it('retries a native upload after curl cannot connect', async () => {
+    const file = fixture('file', 'report.pdf');
+    const result = await runPacket('report', [file], { env: { TG_TEST_RESPONSES: '[7]' } });
+    expect(result.code).toBe(0);
+    expect(calls().map(call => call[0].split('/').at(-1))).toEqual(['sendDocument', 'sendDocument']);
+    expect(literalFields(curlCapture(1).config).caption).toBe('report');
+    expect(records).toHaveLength(1);
+  }, 12000);
 
   it('sends one photo with a literal caption and quoted path and filename', async () => {
     const image = fixture('image', '图",;\\.png', 'disk",;\\.png');
