@@ -115,6 +115,15 @@ function fixture(kind, name, filename = name) {
   return { kind, path: file, name };
 }
 
+function replyProofEndpoint() {
+  const logs = path.join(root, 'zylos/components/telegram/logs');
+  fs.mkdirSync(logs);
+  fs.writeFileSync(path.join(logs, '-101_t_162.log'), JSON.stringify({
+    message_id: 7, user_id: 123, thread_id: 162, timestamp: '2020-01-01T00:00:00Z',
+  }) + '\n');
+  return '-101|thread:162|msg:7';
+}
+
 function curlCapture(index) {
   return Object.fromEntries(['argv', 'config'].map(key => [
     key, JSON.parse(fs.readFileSync(curlLog + '.' + key, 'utf8').trim().split('\n')[index]),
@@ -323,8 +332,9 @@ describe('C4 stdin delivery', () => {
     expect(records).toEqual([]);
   });
 
-  it.each([{ attachments: [] }, { attachments: Array(11).fill({ kind: 'file', path: '/tmp/x', name: 'x' }) }])(
-    'rejects an invalid attachment count before transport', async ({ attachments }) => {
+  it.each([0, 11])(
+    'rejects %i attachments before transport', async count => {
+      const attachments = Array.from({ length: count }, (_, index) => fixture('file', 'doc-' + index + '.txt'));
       expect((await runPacket('body', attachments)).code).toBe(1);
       expect(calls()).toEqual([]);
     },
@@ -344,14 +354,9 @@ describe('C4 stdin delivery', () => {
   });
 
   it('keeps a log-proven attachment reply bound to its trigger after a 400', async () => {
-    const logs = path.join(root, 'zylos/components/telegram/logs');
-    fs.mkdirSync(logs);
-    fs.writeFileSync(path.join(logs, '-101_t_162.log'), JSON.stringify({
-      message_id: 7, user_id: 123, thread_id: 162, timestamp: '2020-01-01T00:00:00Z',
-    }) + '\n');
     const response = { ok: false, error_code: 400, description: 'reply message not found' };
     const result = await runPacket('reply', [fixture('file', 'reply.txt')], {
-      endpoint_id: '-101|thread:162|msg:7',
+      endpoint_id: replyProofEndpoint(),
       env: { TG_TEST_RESPONSES: JSON.stringify([null, response]) },
     });
     expect(result.code).toBe(1);
@@ -360,5 +365,25 @@ describe('C4 stdin delivery', () => {
       chat_id: '-101', reply_to_message_id: '7', message_thread_id: '162',
     });
     expect(records).toEqual([]);
+  });
+
+  it('keeps every attachment group bound to the trigger after a separate text reply', async () => {
+    const body = 'x'.repeat(1025);
+    const files = [fixture('image', 'photo.png'), fixture('file', 'report.pdf')];
+    const result = await runPacket(body, files, { endpoint_id: replyProofEndpoint() });
+
+    expect(result.code).toBe(0);
+    const transport = calls();
+    expect(transport.map(call => call[0].split('/').at(-1))).toEqual([
+      'setMessageReaction', 'sendMessage', 'sendPhoto', 'sendDocument',
+    ]);
+    expect(JSON.parse(transport[1].at(-1))).toMatchObject({
+      chat_id: '-101', text: body, reply_to_message_id: 7, message_thread_id: 162,
+    });
+    for (const index of [2, 3]) {
+      expect(literalFields(curlCapture(index).config)).toMatchObject({
+        chat_id: '-101', reply_to_message_id: '7', message_thread_id: '162',
+      });
+    }
   });
 });
