@@ -19,12 +19,14 @@ import { execFile, execFileSync } from 'child_process';
  * @param {string} value
  * @returns {string}
  */
-function quoteConfigValue(name, value) {
+function quoteConfigValue(name, value, multiline = false) {
   const text = String(value);
-  if (/[\r\n]/.test(text)) {
+  if (!multiline && /[\r\n]/.test(text)) {
     throw new Error(`curl ${name} must not contain line breaks`);
   }
-  return `"${text.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+  const escaped = text.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+    .replace(/\r/g, '\\r').replace(/\n/g, '\\n').replace(/\t/g, '\\t');
+  return `"${escaped}"`;
 }
 
 /**
@@ -52,8 +54,12 @@ export function curlUrlConfig(url, proxy, data) {
  * @param {object} [options] - execFileSync options plus optional `proxy` and `data` (`input` is overridden)
  */
 export function curlSync(args, url, options = {}) {
-  const { proxy, data, ...execOptions } = options;
-  return execFileSync('curl', ['-K', '-', ...args], { ...execOptions, input: curlUrlConfig(url, proxy, data) });
+  const { proxy, data, formStrings, ...execOptions } = options;
+  let config = curlUrlConfig(url, proxy, data);
+  for (const [field, value] of Object.entries(formStrings ?? {})) {
+    config += `form-string = ${quoteConfigValue(field, `${field}=${value}`, true)}\n`;
+  }
+  return execFileSync('curl', ['-K', '-', ...args], { ...execOptions, input: config });
 }
 
 /**
