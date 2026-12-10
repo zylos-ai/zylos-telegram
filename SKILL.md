@@ -14,6 +14,10 @@ description: >-
   command flags.
   Config at ~/zylos/components/telegram/config.json. Service: pm2 zylos-telegram.
 type: communication
+c4:
+  delivery: stdin
+c4_capabilities:
+  attachments: true
 
 lifecycle:
   npm: true
@@ -68,17 +72,7 @@ node ~/zylos/.claude/skills/telegram/scripts/send.js <chat_id> "message"
 
 ## Media Messages
 
-```bash
-# Send image
-cat <<'EOF' | node ~/zylos/.claude/skills/comm-bridge/scripts/c4-send.js "telegram" "<chat_id>"
-[MEDIA:image]/path/to/photo.jpg
-EOF
-
-# Send file
-cat <<'EOF' | node ~/zylos/.claude/skills/comm-bridge/scripts/c4-send.js "telegram" "<chat_id>"
-[MEDIA:file]/path/to/document.pdf
-EOF
-```
+Send attachments per the comm-bridge rules.
 
 ## Downloading Media by file_id
 

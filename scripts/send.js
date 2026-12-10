@@ -19,6 +19,7 @@ import { markdownToHtml, hasMarkdownContent, stripHtmlTags } from '../src/lib/ma
 import { splitHtmlMessage } from '../src/lib/html-split.js';
 import { withSendRetry } from '../src/lib/send-retry.js';
 import { curlSync } from '../src/lib/curl.js';
+import { readOutbound } from '../src/lib/outbound.js';
 
 // Load .env from ~/zylos/.env (not cwd which may be comm-bridge directory)
 dotenv.config({ path: path.join(process.env.HOME, 'zylos/.env') });
@@ -26,17 +27,21 @@ dotenv.config({ path: path.join(process.env.HOME, 'zylos/.env') });
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const PROXY_URL = process.env.TELEGRAM_PROXY_URL;
 const MAX_LENGTH = 4000;
+const MAX_CAPTION_LENGTH = 1024;
 const INTERNAL_TOKEN = crypto.createHash('sha256').update(BOT_TOKEN || '').digest('hex');
 const PARSE_ERR_RE = /can't parse entities|parse entities|find end of the entity/i;
 
 // Parse arguments
-const args = process.argv.slice(2);
-if (args.length < 2) {
-  console.error('Usage: node send.js <endpoint> "<message>"');
+let outbound;
+try {
+  outbound = readOutbound(process.argv.slice(2));
+} catch (err) {
+  console.error(`Error: ${err.message}`);
   process.exit(1);
 }
 
-const parsed = parseEndpoint(args[0]);
+const { endpoint, message, attachments } = outbound;
+const parsed = parseEndpoint(endpoint);
 const chatId = parsed.chatId;
 const triggerMsgId = parsed.msg ? parseInt(parsed.msg, 10) : null;
 const correlationId = parsed.req || null;
@@ -46,7 +51,6 @@ const correlationId = parsed.req || null;
 const endpointThread = parsed.thread ? parseInt(parsed.thread, 10) : null;
 const endpointTopic = parsed.topic ? parseInt(parsed.topic, 10) : null;
 const threadId = endpointThread || endpointTopic || null;
-const message = args.slice(1).join(' ');
 let replyOnly = false;
 
 if (!chatId) {
@@ -76,11 +80,23 @@ function sleep(ms) {
  * Returns parsed response.result on success.
  * Throws error with telegramResponse property on failure.
  */
-function apiRequest(method, params) {
+function apiRequest(method, params, uploads) {
   const url = `https://api.telegram.org/bot${BOT_TOKEN}/${method}`;
 
   let result;
-  if (params.photo || params.document) {
+  if (uploads) {
+    const args = ['-s', '--max-time', '30', '--write-out', '\n%{http_code}', '-X', 'POST'];
+    for (const [field, { path: file, name }] of uploads) {
+      args.push('-F', `${field}=@${quoteMultipart(file)};filename=${quoteMultipart(name)}`);
+    }
+    try {
+      result = curlSync(args, url, {
+        encoding: 'utf8', timeout: 35000, proxy: PROXY_URL, formStrings: params,
+      });
+    } catch (cause) {
+      throw new Error('Telegram attachment upload transport failed', { cause });
+    }
+  } else if (params.photo || params.document) {
     const filePath = params.photo || params.document;
     const fieldName = params.photo ? 'photo' : 'document';
     const args = ['-s', '--max-time', '30', '--write-out', '\n%{http_code}', '-X', 'POST'];
@@ -125,8 +141,12 @@ function apiRequest(method, params) {
 /**
  * API request with channel-owned transient failure retry.
  */
-function apiRequestWithRetry(method, params) {
-  return withSendRetry(() => apiRequest(method, params));
+function apiRequestWithRetry(method, params, uploads) {
+  return withSendRetry(() => apiRequest(method, params, uploads));
+}
+
+function quoteMultipart(value) {
+  return '"' + value.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
 }
 
 function splitMessage(text, maxLength) {
@@ -228,7 +248,7 @@ function prepareMessage(text) {
  * Send text message, chunked with reply-to and thread support.
  * Supports HTML parse mode with automatic fallback to plain text on 400 errors.
  */
-async function sendText(text) {
+async function sendText(text, onChunkSent) {
   const { chunks, parseMode } = prepareMessage(text);
 
   for (let i = 0; i < chunks.length; i++) {
@@ -283,10 +303,81 @@ async function sendText(text) {
       }
     }
 
+    onChunkSent?.();
     console.log(`Sent chunk ${i + 1}/${chunks.length}`);
     if (i < chunks.length - 1) {
       await sleep(500); // Increased from 300ms to reduce 429 likelihood
     }
+  }
+}
+
+function groupAttachments(files) {
+  const groups = [];
+  for (const file of files) {
+    const previous = groups.at(-1);
+    if (previous?.[0].kind === file.kind) previous.push(file);
+    else groups.push([file]);
+  }
+  return groups;
+}
+
+async function sendAttachmentGroup(files, caption, parseMode, reply) {
+  const type = files[0].kind === 'image' ? 'photo' : 'document';
+  const single = files.length === 1;
+  const method = single ? (type === 'photo' ? 'sendPhoto' : 'sendDocument') : 'sendMediaGroup';
+  const uploads = files.map((file, index) => [single ? type : `file${index}`, file]);
+  const params = { chat_id: chatId };
+  if (threadId) params.message_thread_id = threadId;
+  if (reply && triggerMsgId) params.reply_to_message_id = triggerMsgId;
+
+  const deliver = () => {
+    const captionFields = caption ? { caption, ...(parseMode && { parse_mode: parseMode }) } : {};
+    if (single) return apiRequestWithRetry(method, { ...params, ...captionFields }, uploads);
+    const media = uploads.map(([field], index) => ({
+      type, media: `attach://${field}`, ...(index === 0 && captionFields),
+    }));
+    return apiRequestWithRetry(method, { ...params, media: JSON.stringify(media) }, uploads);
+  };
+
+  for (;;) {
+    try {
+      return await deliver();
+    } catch (err) {
+      if (err.telegramResponse?.error_code !== 400) throw err;
+      if (parseMode && isTelegramParseError(err)) {
+        caption = stripHtmlTags(caption);
+        parseMode = null;
+      } else if (!replyOnly && params.reply_to_message_id && !isTelegramParseError(err)) {
+        delete params.reply_to_message_id;
+      } else {
+        throw err;
+      }
+    }
+  }
+}
+
+async function sendAttachments() {
+  const { chunks, parseMode } = message ? prepareMessage(message) : { chunks: [], parseMode: null };
+  const caption = chunks[0] ?? '';
+  const useCaption = chunks.length === 1 && caption.length <= MAX_CAPTION_LENGTH;
+  const groups = groupAttachments(attachments);
+  let textChunksSent = 0;
+  let filesSent = 0;
+  let groupsSent = 0;
+  try {
+    if (message && !useCaption) await sendText(message, () => { textChunksSent += 1; });
+    for (const files of groups) {
+      const first = groupsSent === 0;
+      const groupCaption = first && useCaption ? caption : '';
+      await sendAttachmentGroup(files, groupCaption, groupCaption ? parseMode : null,
+        replyOnly || (first && textChunksSent === 0));
+      filesSent += files.length;
+      groupsSent += 1;
+    }
+  } catch (cause) {
+    const confirmed = groupsSent ? `groups 1–${groupsSent} (attachments 1–${filesSent})` : 'no attachment groups';
+    throw new Error(`Confirmed delivered: ${confirmed}, ${textChunksSent} separate text chunks. Delivery of the current request may be unconfirmed. ${cause.message}`,
+      { cause });
   }
 }
 
@@ -399,8 +490,23 @@ async function main() {
     try {
       assertOutboundAllowed(config, chatId);
     } catch (err) {
-      if (!isAuthorizedReply(config, args[0], path.join(DATA_DIR, 'logs'))) throw err;
+      if (!isAuthorizedReply(config, endpoint, path.join(DATA_DIR, 'logs'))) throw err;
       replyOnly = true;
+    }
+
+    if (attachments.length > 0) {
+      for (const file of attachments) {
+        if (!fs.statSync(file.path, { throwIfNoEntry: false })?.isFile()) {
+          throw new Error('C4 attachment is not a readable regular file');
+        }
+        fs.accessSync(file.path, fs.constants.R_OK);
+      }
+      clearReaction();
+      await sendAttachments();
+      markTypingDone();
+      await recordOutgoing(message || `[sent ${attachments.length} attachment(s)]`);
+      console.log('Attachments sent successfully');
+      return;
     }
 
     // Smart mode skip — AI decided not to respond
