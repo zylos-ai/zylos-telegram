@@ -204,6 +204,12 @@ visible to all group members.
 
 Per-group options: `mode` (mention/smart), `allowFrom` (restrict senders), `historyLimit`.
 
+In smart groups, only messages that @mention the bot get the 👀 reaction by
+default; unmentioned messages are forwarded silently, since most of them end in
+`[SKIP]`. Set `features.smart_eyes_reaction: true` in `config.json` to add 👀 to
+every forwarded smart-group message (the previous behavior; the reaction clears
+on reply, `[SKIP]`, rejection or after 120 seconds).
+
 Policy values are case-sensitive. Hand-edited invalid values can still be accepted
 by legacy inbound handling. Outbound checks reuse that behavior: the owner remains
 allowed, and unknown policies use the DM/group allowlist. Correct the configuration

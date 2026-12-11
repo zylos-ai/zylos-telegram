@@ -64,7 +64,26 @@ function ctx({ mentioned = false, thread = null } = {}) {
 const reactions = () => state.api.mock.calls.filter(([method]) => method === 'setMessageReaction').map(([, p]) => p.reaction);
 const EYES = [{ type: 'emoji', emoji: '👀' }];
 
-describe('smart mode eyes reaction', () => {
+describe('smart mode eyes reaction (default: mentions only)', () => {
+  it.each(['text', 'photo', 'document'])('forwards an unmentioned %s message without 👀 or typing', async handler => {
+    await state.handlers[handler](ctx({ thread: 9 }));
+    expect(state.send).toHaveBeenCalledOnce();
+    expect(reactions()).toEqual([]);
+    expect(state.typing).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(10000);
+    expect(state.typing).not.toHaveBeenCalled();
+  });
+
+  it('keeps reaction plus typing for a mentioned message', async () => {
+    await state.handlers.text(ctx({ mentioned: true }));
+    expect(reactions()).toEqual([EYES]);
+    expect(state.typing).toHaveBeenCalledWith(-101, 'typing', {});
+  });
+});
+
+describe('smart mode eyes reaction with features.smart_eyes_reaction', () => {
+  beforeEach(() => { state.config.features.smart_eyes_reaction = true; });
+
   it.each(['text', 'photo', 'document'])('reacts to an unmentioned %s message without showing typing, clearing it after the 120s timeout', async handler => {
     await state.handlers[handler](ctx({ thread: 9 }));
     expect(state.send).toHaveBeenCalledOnce();
@@ -86,11 +105,5 @@ describe('smart mode eyes reaction', () => {
     await state.handlers.text(ctx());
     state.send.mock.calls[0][3](null);
     expect(reactions()).toEqual([EYES, []]);
-  });
-
-  it('keeps reaction plus typing for a mentioned message', async () => {
-    await state.handlers.text(ctx({ mentioned: true }));
-    expect(reactions()).toEqual([EYES]);
-    expect(state.typing).toHaveBeenCalledWith(-101, 'typing', {});
   });
 });

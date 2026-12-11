@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Smart-mode groups and topics no longer add the 👀 reaction to messages that
+  do not @mention the bot. Most of them end in `[SKIP]`, so the reaction only
+  lingered (up to 120 seconds) and looked noisy. @mentioned messages still get
+  👀 and "typing…". Set the new `features.smart_eyes_reaction: true` to restore
+  the previous behavior (👀 on every forwarded message).
+
 ## [0.8.2] - 2026-11-27
 
 ### Fixed

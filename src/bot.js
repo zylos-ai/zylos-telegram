@@ -96,6 +96,12 @@ const activeTypingIndicators = new Map();
 loadUserCache();
 const cachePersistInterval = startPersistInterval();
 
+// Smart groups: messages that don't address the bot get no 👀 unless
+// features.smart_eyes_reaction is true (most end in [SKIP]; the eyes are noise).
+function smartEyesEnabled() {
+  return config?.features?.smart_eyes_reaction === true;
+}
+
 /**
  * Mark a message as received with the eyes reaction (👀).
  */
@@ -516,9 +522,9 @@ function handleText(ctx, text) {
     const correlationId = `${chatId}:${messageId}`;
     const smartNoMention = isSmart && !mentioned;
 
-    // Eyes reaction on every forwarded message; typing only when the bot is
-    // addressed (smart-no-mention may end in [SKIP], so no "typing…" there)
-    addEyesReaction(chatId, messageId);
+    // Eyes reaction when the bot is addressed (or features.smart_eyes_reaction);
+    // typing only when addressed (smart-no-mention may end in [SKIP])
+    if (!smartNoMention || smartEyesEnabled()) addEyesReaction(chatId, messageId);
     startTypingIndicator(chatId, correlationId, threadId, { typing: !smartNoMention });
 
     const sendReplyOpts = threadId ? { message_thread_id: threadId } : {};
@@ -696,13 +702,13 @@ bot.on('photo', async (ctx) => {
     return;
   }
 
-  // Not @mentioned in smart group: forward without downloading; eyes reaction, no typing
+  // Not @mentioned in smart group: forward without downloading; no typing, eyes only if features.smart_eyes_reaction
   if (isSmart) {
     if (!isOwner(config, ctx) && !isSenderAllowed(config, chatId, ctx.from.id)) return;
 
     const endpoint = endpointFromCtx(ctx);
     const correlationId = `${chatId}:${messageId}`;
-    addEyesReaction(chatId, messageId);
+    if (smartEyesEnabled()) addEyesReaction(chatId, messageId);
     startTypingIndicator(chatId, correlationId, threadId, { typing: false });
 
     sendGroupToC4(endpoint, {
@@ -862,13 +868,13 @@ async function handleFileMedia(ctx) {
     return;
   }
 
-  // Not @mentioned in smart group: forward without downloading; eyes reaction, no typing
+  // Not @mentioned in smart group: forward without downloading; no typing, eyes only if features.smart_eyes_reaction
   if (isSmart) {
     if (!isOwner(config, ctx) && !isSenderAllowed(config, chatId, ctx.from.id)) return;
 
     const endpoint = endpointFromCtx(ctx);
     const correlationId = `${chatId}:${messageId}`;
-    addEyesReaction(chatId, messageId);
+    if (smartEyesEnabled()) addEyesReaction(chatId, messageId);
     startTypingIndicator(chatId, correlationId, threadId, { typing: false });
 
     sendGroupToC4(endpoint, {

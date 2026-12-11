@@ -304,7 +304,8 @@ howardzhou said: What is this
   ],
 
   "features": {
-    "download_media": true
+    "download_media": true,
+    "smart_eyes_reaction": false
   },
 
   "message": {
@@ -326,6 +327,7 @@ howardzhou said: What is this
 | allowed_groups | object[] | Groups that respond to @mentions (chat_id + name) |
 | smart_groups | object[] | Groups where all messages are monitored (chat_id + name) |
 | features.download_media | boolean | Whether to download media files |
+| features.smart_eyes_reaction | boolean | In smart groups, also add the 👀 reaction to messages that do not @mention the bot (default: false; @mentions always get 👀) |
 | message.context_messages | number | Number of recent messages included with group @mentions (default: 10) |
 
 ### 5.3 Environment Variables (~/zylos/.env)
