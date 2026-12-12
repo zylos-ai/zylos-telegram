@@ -18,6 +18,7 @@ import { getReplyToContext } from './lib/reply.js';
 import { endpointFromCtx } from './lib/endpoint.js';
 import { sessionGroupFromEndpoint } from './lib/session-group.js';
 import { sendToC4 } from './lib/c4.js';
+import { isReplyToBot } from './lib/reply-to-bot.js';
 import { sendGroupToC4 } from './lib/group-delivery.js';
 import { registerTopicHandlers } from './lib/topics.js';
 import {
@@ -145,6 +146,8 @@ function isBotMentioned(ctx) {
   const text = ctx.message.text || ctx.message.caption || '';
   const botUsername = bot.botInfo?.username?.toLowerCase();
   if (!botUsername) return false;
+
+  if (isReplyToBot(ctx.message, bot.botInfo?.id)) return true;
 
   return entities.some(e => {
     if (e.type === 'mention') {
