@@ -9,11 +9,15 @@ description: >-
   (4) managing group access control (groupPolicy, per-group allowFrom, smart/mention modes),
   (5) configuring the bot (admin CLI, proxy settings),
   (6) troubleshooting Telegram bot connection or polling issues.
-  IMPORTANT: Before sending media or using any command, read this SKILL.md first
-  if you have not loaded the exact syntax in the current session. Do not guess
-  command flags.
+  IMPORTANT: Send attachments per the comm-bridge rules. For legacy media syntax
+  and other Telegram commands, read this SKILL.md if you have not loaded the
+  exact syntax in the current session. Do not guess command flags.
   Config at ~/zylos/components/telegram/config.json. Service: pm2 zylos-telegram.
 type: communication
+c4:
+  delivery: stdin
+c4_capabilities:
+  attachments: true
 
 lifecycle:
   npm: true
@@ -67,6 +71,10 @@ node ~/zylos/.claude/skills/telegram/scripts/send.js <chat_id> "message"
 ```
 
 ## Media Messages
+
+Send attachments per the comm-bridge rules.
+
+For older Core versions, use the legacy media syntax:
 
 ```bash
 # Send image
