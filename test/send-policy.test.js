@@ -73,7 +73,7 @@ function runSend(endpoint, message, configText = JSON.stringify(cfg), env = {}) 
   if (configText !== null) fs.writeFileSync(configPath, configText);
   return new Promise(resolve => {
     execFile(process.execPath, ['--import', path.join(root, 'fetch.mjs'), sendScript, endpoint, message], {
-      env: { ...process.env, HOME: root, TELEGRAM_BOT_TOKEN: 'fixture-token',
+      env: { ...process.env, HOME: root, ZYLOS_DIR: '', TELEGRAM_BOT_TOKEN: 'fixture-token',
         TELEGRAM_PROXY_URL: '', TG_TEST_CURL_LOG: curlLog, TG_TEST_PORT: String(port),
         PATH: `${path.join(root, 'bin')}${path.delimiter}${process.env.PATH}`, ...env },
       timeout: 10000,

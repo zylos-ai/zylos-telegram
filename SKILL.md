@@ -48,6 +48,11 @@ config:
 dependencies:
   - comm-bridge
   - voice-asr
+sandbox:
+  domains:
+    - api.telegram.org
+  env:
+    - TELEGRAM_BOT_TOKEN
 ---
 
 # Telegram Bot

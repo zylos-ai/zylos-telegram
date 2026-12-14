@@ -12,9 +12,8 @@
 
 import fs from 'fs';
 import path from 'path';
+import { DATA_DIR } from '../src/lib/paths.js';
 
-const HOME = process.env.HOME;
-const DATA_DIR = path.join(HOME, 'zylos/components/telegram');
 const configPath = path.join(DATA_DIR, 'config.json');
 
 console.log('[pre-upgrade] Running telegram pre-upgrade checks...\n');

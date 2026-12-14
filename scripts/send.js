@@ -9,7 +9,6 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
-import dotenv from 'dotenv';
 import { parseEndpoint } from '../src/lib/utils.js';
 import { DATA_DIR, loadConfig } from '../src/lib/config.js';
 import { assertOutboundAllowed } from '../src/lib/auth.js';
@@ -20,9 +19,6 @@ import { splitHtmlMessage } from '../src/lib/html-split.js';
 import { withSendRetry } from '../src/lib/send-retry.js';
 import { curlSync } from '../src/lib/curl.js';
 import { readOutbound } from '../src/lib/outbound.js';
-
-// Load .env from ~/zylos/.env (not cwd which may be comm-bridge directory)
-dotenv.config({ path: path.join(process.env.HOME, 'zylos/.env') });
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const PROXY_URL = process.env.TELEGRAM_PROXY_URL;

@@ -84,7 +84,7 @@ function runSend(endpoint, message, env = {}, stdin) {
   senderDone = new Promise(resolve => {
     const args = stdin === undefined ? [endpoint, message] : [];
     const child = sender = execFile(process.execPath, ['--import', path.join(root, 'fetch.mjs'), sendScript, ...args], {
-      env: { ...process.env, HOME: root, TELEGRAM_BOT_TOKEN: 'fixture-token',
+      env: { ...process.env, HOME: root, ZYLOS_DIR: '', TELEGRAM_BOT_TOKEN: 'fixture-token',
         TELEGRAM_PROXY_URL: '', TG_TEST_CURL_LOG: curlLog, TG_TEST_PORT: String(port),
         PATH: `${path.join(root, 'bin')}${path.delimiter}${process.env.PATH}`, ...env },
       timeout: 10000, killSignal: 'SIGKILL', maxBuffer: 65536,
@@ -233,6 +233,21 @@ describe('send.js forum topic routing', () => {
 });
 
 describe('C4 stdin delivery', () => {
+  it('uses the instance config and lets curl read the gateway proxy from the environment', async () => {
+    const zylosDir = path.join(root, 'instance');
+    fs.renameSync(path.join(root, 'zylos'), zylosDir);
+    fs.writeFileSync(path.join(zylosDir, '.env'), 'TELEGRAM_BOT_TOKEN=projected-fixture\n');
+
+    const result = await runPacket('hello', undefined, { env: {
+      ZYLOS_DIR: zylosDir, TELEGRAM_BOT_TOKEN: undefined, HTTPS_PROXY: 'http://127.0.0.1:18080',
+    } });
+
+    expect(result.code).toBe(0);
+    const [config] = fs.readFileSync(curlLog + '.config', 'utf8').trim().split('\n').map(JSON.parse);
+    expect(config).toContain('/botprojected-fixture/sendMessage');
+    expect(config).not.toMatch(/^proxy =/m);
+  });
+
   it('sends a Core 1.0.5 packet through the ordinary text path', async () => {
     expect((await runPacket('ordinary text')).code).toBe(0);
     expect(JSON.parse(calls()[0].at(-1))).toMatchObject({ text: 'ordinary text', message_thread_id: 162 });

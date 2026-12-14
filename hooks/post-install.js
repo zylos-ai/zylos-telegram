@@ -9,19 +9,12 @@
  * This hook handles telegram-specific setup:
  * - Create subdirectories (media, logs)
  * - Create default config.json
- * - Check for required environment variables
+ * - Explain where to configure the bot token
  */
 
 import fs from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const HOME = process.env.HOME;
-const DATA_DIR = path.join(HOME, 'zylos/components/telegram');
-const ENV_FILE = path.join(HOME, 'zylos/.env');
+import { DATA_DIR } from '../src/lib/paths.js';
 
 // Minimal initial config - full defaults are in src/lib/config.js
 const INITIAL_CONFIG = {
@@ -51,22 +44,6 @@ if (!fs.existsSync(configPath)) {
   console.log('\nConfig already exists, skipping.');
 }
 
-// 3. Check environment variables
-console.log('\nChecking environment variables...');
-let envContent = '';
-try {
-  envContent = fs.readFileSync(ENV_FILE, 'utf8');
-} catch (e) {
-  // .env file doesn't exist yet
-}
-
-const hasToken = envContent.includes('TELEGRAM_BOT_TOKEN');
-if (!hasToken) {
-  console.log('\n[!] TELEGRAM_BOT_TOKEN not found in ' + ENV_FILE);
-  console.log('    Add it before starting:');
-  console.log('    echo "TELEGRAM_BOT_TOKEN=your_token" >> ' + ENV_FILE);
-}
-
 // Note: PM2 service is started by Claude after this hook completes.
 
 console.log('\n[post-install] Complete!');
@@ -79,15 +56,11 @@ console.log('1. Create a bot via @BotFather on Telegram:');
 console.log('   - Send /newbot to @BotFather');
 console.log('   - Follow prompts to get your Bot Token');
 console.log('');
-if (!hasToken) {
-  console.log('2. Add Bot Token to ~/zylos/.env:');
-  console.log('   echo "TELEGRAM_BOT_TOKEN=your_token" >> ~/zylos/.env');
-} else {
-  console.log('2. Bot Token: already configured');
-}
+console.log('2. Set TELEGRAM_BOT_TOKEN in the host instance .env before starting.');
+console.log('   In sandbox mode, authorize the token for Telegram when prompted by Core.');
 console.log('');
-console.log('3. (Optional) If behind a firewall/proxy, add to ~/zylos/.env:');
-console.log('   TELEGRAM_PROXY_URL=http://your-proxy:port');
+console.log('3. If an upstream proxy is needed, set it in the host instance .env.');
+console.log('   Host mode uses TELEGRAM_PROXY_URL. Sandbox mode uses the Core gateway\'s HTTP(S) PROXY.');
 console.log('');
 console.log('4. Restart the bot:');
 console.log('   pm2 restart zylos-telegram');

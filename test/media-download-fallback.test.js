@@ -30,6 +30,7 @@ afterAll(() => {
 beforeAll(async () => {
   fixture.dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tg-download-fallback-'));
   vi.stubEnv('HOME', fixture.dir);
+  vi.stubEnv('ZYLOS_DIR', path.join(fixture.dir, 'zylos'));
   vi.useFakeTimers();
 
   vi.spyOn(Telegraf.prototype, 'launch').mockImplementation(async function () {

@@ -12,7 +12,7 @@ import path from 'node:path';
 // No network, HTTP listener, tmux or database is used; all files are temporary.
 const state = vi.hoisted(() => ({
   dir: '', signals: {}, onLaunch: null, launchPromise: null,
-  launchResolved: false, finishLaunch: null, stopped: false,
+  launchResolved: false, finishLaunch: null, stopped: false, options: null,
 }));
 vi.mock('../src/lib/config.js', () => ({
   loadConfig: () => ({ owner: {}, groups: {} }), saveConfig: vi.fn(() => true),
@@ -21,6 +21,7 @@ vi.mock('../src/lib/config.js', () => ({
 }));
 vi.mock('http', () => ({ default: { createServer: () => ({ on: vi.fn(), listen: vi.fn(), close: vi.fn() }) } }));
 vi.mock('telegraf', () => ({ Telegraf: class {
+  constructor(_token, options) { state.options = options; }
   botInfo = undefined;
   telegram = { callApi: async () => ({}) };
   on() {}
@@ -46,6 +47,8 @@ beforeAll(async () => {
   process.env.ZYLOS_DIR = path.join(root, 'zylos');
   process.env.PM2_HOME = path.join(root, 'pm2');
   process.env.TMPDIR = path.join(root, 'tmp');
+  vi.stubEnv('TELEGRAM_PROXY_URL', undefined);
+  vi.stubEnv('HTTPS_PROXY', 'http://127.0.0.1:18080');
   for (const key of ['HOME', 'ZYLOS_DIR', 'PM2_HOME', 'TMPDIR']) {
     fs.mkdirSync(process.env[key], { recursive: true });
   }
@@ -61,11 +64,16 @@ afterAll(() => {
   vi.clearAllTimers();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   for (const [k, v] of Object.entries(prevEnv)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   fs.rmSync(root, { recursive: true, force: true });
 });
 
 describe('startup log', () => {
+  it('passes the environment gateway to the bot agent', () => {
+    expect(state.options.telegram.agent.proxy.href).toBe('http://127.0.0.1:18080/');
+  });
+
   it('reports startup details before polling finishes, without repeating them on stop', async () => {
     const { version } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
     const details = () => log.mock.calls.map(([line]) => String(line)).filter(line =>
@@ -77,7 +85,7 @@ describe('startup log', () => {
     await Promise.resolve();
     const expected = [
       `[telegram] zylos-telegram v${version} started`,
-      '[telegram] Proxy: none',
+      '[telegram] Proxy: http://127.0.0.1:18080',
       '[telegram] Bot: @fixturebot',
     ];
     expect(details()).toEqual(expected);
