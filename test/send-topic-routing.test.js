@@ -326,9 +326,42 @@ describe('C4 stdin delivery', () => {
     const result = await runPacket('first; caption', files, { env: { TG_TEST_RESPONSES: JSON.stringify([null, response]) } });
     expect(result.code).toBe(1);
     expect(result.stderr).toContain('groups 1–1 (attachments 1–2)');
+    expect(result.stderr).toContain('Forbidden (error_code: 403)');
     expect(calls().map(call => call[0].split('/').at(-1))).toEqual(['sendMediaGroup', 'sendDocument']);
     expect(JSON.parse(literalFields(curlCapture(0).config).media)[0].caption).toBe('first; caption');
     expect(literalFields(curlCapture(1).config)).not.toHaveProperty('caption');
+    expect(records).toEqual([]);
+  });
+
+  it('splits two documents whose combined size exceeds the album budget', async () => {
+    const files = [fixture('file', 'first.pdf'), fixture('file', 'second.pdf')];
+    for (const file of files) fs.truncateSync(file.path, 30 * 1024 * 1024);
+
+    const result = await runPacket('caption', files);
+
+    expect(result.code).toBe(0);
+    expect(calls().map(call => call[0].split('/').at(-1))).toEqual(['sendDocument', 'sendDocument']);
+    expect(calls()[0]).toContain(`document=@"${files[0].path}";filename="first.pdf"`);
+    expect(calls()[1]).toContain(`document=@"${files[1].path}";filename="second.pdf"`);
+    expect(literalFields(curlCapture(0).config).caption).toBe('caption');
+    expect(literalFields(curlCapture(1).config)).not.toHaveProperty('caption');
+  });
+
+  it.each([
+    ['file', 'too-large.pdf', 50_000_000],
+    ['image', 'too-large.png', 10_000_000],
+  ])('rejects an oversized %s before any Telegram request', async (kind, name, limit) => {
+    const file = fixture(kind, name);
+    fs.truncateSync(file.path, limit + 1);
+
+    const result = await runPacket('x'.repeat(1025), [fixture('file', 'first.pdf'), file], {
+      endpoint_id: '-100|topic:162|msg:7',
+    });
+
+    expect(calls()).toEqual([]);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(`${name} (${limit + 1} bytes)`);
+    expect(result.stderr).toContain(`limit of ${limit} bytes`);
     expect(records).toEqual([]);
   });
 

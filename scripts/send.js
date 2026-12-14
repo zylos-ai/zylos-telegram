@@ -28,6 +28,11 @@ const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const PROXY_URL = process.env.TELEGRAM_PROXY_URL;
 const MAX_LENGTH = 4000;
 const MAX_CAPTION_LENGTH = 1024;
+const MAX_PHOTO_BYTES = 10_000_000;
+const MAX_DOCUMENT_BYTES = 50_000_000;
+// Keep room for multipart fields and boundaries below the assumed 50 MB request limit.
+const MAX_ALBUM_FILE_BYTES = 49_000_000;
+const MAX_ALBUM_FILES = 10;
 const INTERNAL_TOKEN = crypto.createHash('sha256').update(BOT_TOKEN || '').digest('hex');
 const PARSE_ERR_RE = /can't parse entities|parse entities|find end of the entity/i;
 
@@ -128,7 +133,9 @@ function apiRequest(method, params, uploads) {
   }
   if (response.ok) return response.result;
 
-  const err = new Error(response.description || 'API error');
+  const description = response.description || 'API error';
+  const errorCode = Number.isInteger(response.error_code) ? ` (error_code: ${response.error_code})` : '';
+  const err = new Error(description + errorCode);
   err.telegramResponse = response;
   err.httpStatus = httpStatus;
   throw err;
@@ -309,10 +316,17 @@ async function sendText(text, onChunkSent) {
 
 function groupAttachments(files) {
   const groups = [];
+  let groupBytes = 0;
   for (const file of files) {
     const previous = groups.at(-1);
-    if (previous?.[0].kind === file.kind) previous.push(file);
-    else groups.push([file]);
+    if (previous?.[0].kind === file.kind && previous.length < MAX_ALBUM_FILES
+        && groupBytes + file.size <= MAX_ALBUM_FILE_BYTES) {
+      previous.push(file);
+      groupBytes += file.size;
+    } else {
+      groups.push([file]);
+      groupBytes = file.size;
+    }
   }
   return groups;
 }
@@ -352,11 +366,11 @@ async function sendAttachmentGroup(files, caption, parseMode, reply) {
   }
 }
 
-async function sendAttachments() {
+async function sendAttachments(files) {
   const { chunks, parseMode } = message ? prepareMessage(message) : { chunks: [], parseMode: null };
   const caption = chunks[0] ?? '';
   const useCaption = chunks.length === 1 && caption.length <= MAX_CAPTION_LENGTH;
-  const groups = groupAttachments(attachments);
+  const groups = groupAttachments(files);
   let textChunksSent = 0;
   let filesSent = 0;
   let groupsSent = 0;
@@ -493,14 +507,20 @@ async function main() {
     }
 
     if (attachments.length > 0) {
-      for (const file of attachments) {
-        if (!fs.statSync(file.path, { throwIfNoEntry: false })?.isFile()) {
+      const files = attachments.map(file => {
+        const stat = fs.statSync(file.path, { throwIfNoEntry: false });
+        if (!stat?.isFile()) {
           throw new Error('C4 attachment is not a readable regular file');
         }
         fs.accessSync(file.path, fs.constants.R_OK);
-      }
+        const limit = file.kind === 'image' ? MAX_PHOTO_BYTES : MAX_DOCUMENT_BYTES;
+        if (stat.size > limit) {
+          throw new Error(`Telegram attachment ${file.name} (${stat.size} bytes) exceeds the upload limit of ${limit} bytes`);
+        }
+        return { ...file, size: stat.size };
+      });
       clearReaction();
-      await sendAttachments();
+      await sendAttachments(files);
       markTypingDone();
       await recordOutgoing(message || `[sent ${attachments.length} attachment(s)]`);
       console.log('Attachments sent successfully');
