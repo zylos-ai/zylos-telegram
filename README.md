@@ -44,6 +44,19 @@ zylos add telegram
 
 Zylos will guide you through the setup, including obtaining a bot token from [@BotFather](https://t.me/botfather). Once installed, message your bot on Telegram — the first user to interact becomes the admin.
 
+### Component Sandbox
+
+With Zylos Core 1.1.0 or later, the Telegram sandbox requests access to
+`api.telegram.org` and to `TELEGRAM_BOT_TOKEN` from the host instance `.env`.
+Approve these permissions when enabling the sandbox.
+
+If Telegram requires an upstream proxy, set `PROXY` to its HTTP(S) URL in the
+host instance `.env`. The Core gateway uses that proxy for sandbox traffic.
+`TELEGRAM_PROXY_URL` applies to host mode.
+
+Voice transcription uses the instance's local `bin/transcribe` in host mode.
+In the sandbox, the bot asks users to send text when they send a voice message.
+
 ## Managing the Bot
 
 Just tell your Zylos agent what you need:

@@ -14,6 +14,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import { DATA_DIR } from '../src/lib/paths.js';
 
 function timestampSuffix() {
   return new Date().toISOString().replace(/[:.]/g, '-');
@@ -37,8 +38,6 @@ function atomicWriteJSON(filePath, obj) {
   }
 }
 
-const HOME = process.env.HOME;
-const DATA_DIR = path.join(HOME, 'zylos/components/telegram');
 const configPath = path.join(DATA_DIR, 'config.json');
 
 console.log('[post-upgrade] Running telegram-specific migrations...\n');

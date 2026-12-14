@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Support the Zylos Core component sandbox, including Telegram API access and bot token projection (#112).
+
+### Changed
+
+- In host mode, when `TELEGRAM_PROXY_URL` is unset, the bot and topics CLI now use `HTTPS_PROXY` or `https_proxy` from the environment before falling back to Telegraf defaults (#112).
+- Exclude the test directory from source archives (#112).
+
 ## [0.8.2] - 2026-11-27
 
 ### Fixed

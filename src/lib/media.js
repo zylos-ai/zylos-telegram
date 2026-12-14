@@ -6,10 +6,11 @@
 import fs from 'fs';
 import path from 'path';
 import { getEnv } from './config.js';
+import { DATA_DIR } from './paths.js';
 import { redactSecrets } from './redact.js';
 import { curlAsync } from './curl.js';
 
-export const MEDIA_DIR = path.join(process.env.HOME, 'zylos/components/telegram/media');
+export const MEDIA_DIR = path.join(DATA_DIR, 'media');
 
 // Ensure media directory exists
 if (!fs.existsSync(MEDIA_DIR)) {
