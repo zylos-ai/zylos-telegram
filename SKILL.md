@@ -160,9 +160,11 @@ Required in `~/zylos/.env`:
 # Telegram Bot Token (required, from @BotFather)
 TELEGRAM_BOT_TOKEN=123456:ABC-DEF...
 
-# Proxy URL (optional, needed behind firewalls e.g. China mainland)
+# Host mode proxy URL (optional)
 TELEGRAM_PROXY_URL=http://your-proxy-host:port
 ```
+
+In sandbox mode, set the HTTP(S) proxy URL as `PROXY` in the host instance `.env` for the Core gateway. `TELEGRAM_PROXY_URL` applies only to host mode.
 
 ## Service Management
 
