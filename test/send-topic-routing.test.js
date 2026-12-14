@@ -333,17 +333,24 @@ describe('C4 stdin delivery', () => {
     expect(records).toEqual([]);
   });
 
-  it('splits two documents whose combined size exceeds the album budget', async () => {
-    const files = [fixture('file', 'first.pdf'), fixture('file', 'second.pdf')];
-    for (const file of files) fs.truncateSync(file.path, 30 * 1024 * 1024);
+  it('splits an album when adding a document would exceed its cumulative size budget', async () => {
+    const files = [fixture('file', 'first.pdf'), fixture('file', 'second.pdf'), fixture('file', 'third.pdf')];
+    for (const file of files) fs.truncateSync(file.path, 20_000_000);
 
     const result = await runPacket('caption', files);
 
     expect(result.code).toBe(0);
-    expect(calls().map(call => call[0].split('/').at(-1))).toEqual(['sendDocument', 'sendDocument']);
-    expect(calls()[0]).toContain(`document=@"${files[0].path}";filename="first.pdf"`);
-    expect(calls()[1]).toContain(`document=@"${files[1].path}";filename="second.pdf"`);
-    expect(literalFields(curlCapture(0).config).caption).toBe('caption');
+    const transport = calls();
+    expect(transport.map(call => call[0].split('/').at(-1))).toEqual(['sendMediaGroup', 'sendDocument']);
+    expect(transport[0].filter(arg => arg.startsWith('file'))).toEqual([
+      `file0=@"${files[0].path}";filename="first.pdf"`,
+      `file1=@"${files[1].path}";filename="second.pdf"`,
+    ]);
+    expect(transport[1]).toContain(`document=@"${files[2].path}";filename="third.pdf"`);
+    expect(JSON.parse(literalFields(curlCapture(0).config).media)).toEqual([
+      { type: 'document', media: 'attach://file0', caption: 'caption' },
+      { type: 'document', media: 'attach://file1' },
+    ]);
     expect(literalFields(curlCapture(1).config)).not.toHaveProperty('caption');
   });
 

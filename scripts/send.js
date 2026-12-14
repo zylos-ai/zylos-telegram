@@ -32,7 +32,6 @@ const MAX_PHOTO_BYTES = 10_000_000;
 const MAX_DOCUMENT_BYTES = 50_000_000;
 // Keep room for multipart fields and boundaries below the assumed 50 MB request limit.
 const MAX_ALBUM_FILE_BYTES = 49_000_000;
-const MAX_ALBUM_FILES = 10;
 const INTERNAL_TOKEN = crypto.createHash('sha256').update(BOT_TOKEN || '').digest('hex');
 const PARSE_ERR_RE = /can't parse entities|parse entities|find end of the entity/i;
 
@@ -319,8 +318,7 @@ function groupAttachments(files) {
   let groupBytes = 0;
   for (const file of files) {
     const previous = groups.at(-1);
-    if (previous?.[0].kind === file.kind && previous.length < MAX_ALBUM_FILES
-        && groupBytes + file.size <= MAX_ALBUM_FILE_BYTES) {
+    if (previous?.[0].kind === file.kind && groupBytes + file.size <= MAX_ALBUM_FILE_BYTES) {
       previous.push(file);
       groupBytes += file.size;
     } else {
