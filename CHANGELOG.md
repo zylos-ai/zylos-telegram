@@ -7,12 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-15
+
 ### Added
 
-- Support the Zylos Core component sandbox, including Telegram API access and bot token projection (#112).
+- Support the Zylos Core component sandbox, including Telegram API access and bot token projection (#112). Known limitation: in sandbox mode the agent's own replies are not yet recorded in chat history; the fix depends on zylos-core#2043.
+- Accept native C4 attachments (version 1 stdin packets). Readable files are uploaded directly, consecutive files of the same type are sent as albums in input order, and the caption is kept within Telegram's 1024-character limit, with longer text sent separately. Argv, text-only stdin and the legacy media syntax keep working (#108, #109).
 
 ### Changed
 
+- Split albums of same-type attachments at 49,000,000 cumulative bytes, so large sets of files no longer fail with Telegram's "Request Entity Too Large" error. Every attachment is checked before anything is sent: photos over 10 MB and documents over 50 MB are rejected with the file name, size and limit. Telegram's numeric `error_code` is now included in error output (#113, #114).
 - In host mode, when `TELEGRAM_PROXY_URL` is unset, the bot and topics CLI now use `HTTPS_PROXY` or `https_proxy` from the environment before falling back to Telegraf defaults (#112).
 - Exclude the test directory from source archives (#112).
 
