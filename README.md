@@ -57,6 +57,12 @@ host instance `.env`. The Core gateway uses that proxy for sandbox traffic.
 Voice transcription uses the instance's local `bin/transcribe` in host mode.
 In the sandbox, the bot asks users to send text when they send a voice message.
 
+**Known limitation.** With the sandbox enabled, the bot's chat history omits
+the agent's own replies, so the group chat context passed to the agent omits
+those replies too. Telegram still delivers messages normally. The fix is
+tracked in [zylos-core#2043](https://github.com/zylos-ai/zylos-core/issues/2043)
+and will take effect once Zylos Core ships it.
+
 ## Managing the Bot
 
 Just tell your Zylos agent what you need:
