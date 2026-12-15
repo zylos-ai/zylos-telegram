@@ -2,17 +2,12 @@
 name: telegram
 version: 0.9.1
 description: >-
-  Telegram Bot communication channel (long polling mode, works behind firewalls).
-  Use when: (1) replying to Telegram messages (DM or group @mentions),
-  (2) sending proactive messages or media (images, files) to Telegram users or groups,
-  (3) managing DM access control (dmPolicy: open/allowlist/owner, dmAllowFrom list),
-  (4) managing group access control (groupPolicy, per-group allowFrom, smart/mention modes),
-  (5) configuring the bot (admin CLI, proxy settings),
-  (6) troubleshooting Telegram bot connection or polling issues.
-  IMPORTANT: Send attachments per the comm-bridge rules. For legacy media syntax
-  and other Telegram commands, read this SKILL.md if you have not loaded the
-  exact syntax in the current session. Do not guess command flags.
-  Config at ~/zylos/components/telegram/config.json. Service: pm2 zylos-telegram.
+  Telegram Bot communication channel (long polling). Use when replying to or
+  sending messages and media (images, files) to Telegram users or groups,
+  managing DM or group access control, configuring the bot (admin CLI, proxy),
+  or troubleshooting connection or polling issues. For legacy media syntax or
+  other Telegram commands, read this SKILL.md unless loaded this session; do
+  not guess command flags.
 type: communication
 c4:
   delivery: stdin
@@ -57,7 +52,8 @@ sandbox:
 
 # Telegram Bot
 
-Telegram messaging component for Zylos Agent.
+Telegram messaging component for Zylos Agent. It runs in long polling mode, so
+it works behind firewalls.
 
 Depends on: comm-bridge (C4 message routing).
 
