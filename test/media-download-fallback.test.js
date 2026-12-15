@@ -123,12 +123,12 @@ it('forwards the caption of a private file over the bot download limit without d
   ]);
 });
 
-it('downloads a private video using PROXY and forwards its attachment through C4', async () => {
+it('downloads a private video using HTTPS_PROXY and forwards its attachment through C4', async () => {
   const proxy = 'http://127.0.0.1:18082';
   vi.stubEnv('TELEGRAM_PROXY_URL', undefined);
-  vi.stubEnv('HTTPS_PROXY', undefined);
+  vi.stubEnv('HTTPS_PROXY', proxy);
   vi.stubEnv('https_proxy', undefined);
-  vi.stubEnv('PROXY', proxy);
+  vi.stubEnv('PROXY', undefined);
   const writeCurlConfig = vi.fn();
   getFile.mockResolvedValue({ file_path: 'videos/fixture.mp4' });
   fixture.execFile.mockImplementation((_command, args, _options, callback) => {

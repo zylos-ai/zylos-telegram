@@ -85,10 +85,10 @@ printf '%s' '{"ok":true,"result":{"file_path":"files/test.txt"}}'
 
 it.each([
   [undefined, undefined, 'http://127.0.0.1:18080', 'http://127.0.0.1:18081', 'http://127.0.0.1:18080/'],
-  [undefined, 'http://127.0.0.1:18082', 'http://127.0.0.1:18080', undefined, 'http://127.0.0.1:18082/'],
-  ['http://127.0.0.1:19080', 'http://127.0.0.1:18082', 'http://127.0.0.1:18080', undefined, 'http://127.0.0.1:19080/'],
+  ['http://127.0.0.1:19080', undefined, 'http://127.0.0.1:18080', undefined, 'http://127.0.0.1:19080/'],
   [undefined, undefined, undefined, 'http://127.0.0.1:18081', 'http://127.0.0.1:18081/'],
   [undefined, undefined, undefined, undefined, undefined],
+  [undefined, 'http://127.0.0.1:18082', undefined, undefined, undefined],
 ])('selects the topics agent with proxies %s, %s, %s, %s', async (component, instanceProxy, upper, lower, expected) => {
   const instance = path.join(root, 'instance');
   const data = path.join(instance, 'components', 'telegram');

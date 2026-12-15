@@ -154,21 +154,18 @@ node ~/zylos/.claude/skills/telegram/scripts/session-group.js "<endpoint>"
 
 ## Environment Variables
 
-Required in `~/zylos/.env`:
+Set these in `~/zylos/.env`:
 
 ```bash
 # Telegram Bot Token (required, from @BotFather)
 TELEGRAM_BOT_TOKEN=123456:ABC-DEF...
 
-# Host mode proxy URL (optional)
-TELEGRAM_PROXY_URL=http://your-proxy-host:port
+# Upstream proxy URL (optional)
+HTTPS_PROXY=http://your-proxy-host:port
 ```
 
-Set `PROXY` to the upstream HTTP(S) proxy URL in the host instance `.env` for either mode.
-In host mode, Telegram uses the first non-empty value in this order:
-`TELEGRAM_PROXY_URL`, `PROXY`, `HTTPS_PROXY`, `https_proxy`.
-In sandbox mode, the Core gateway uses the host's `PROXY` as its upstream.
-`TELEGRAM_PROXY_URL` applies only in host mode.
+If Telegram requires an upstream proxy, set `HTTPS_PROXY` in the instance `.env`.
+Telegram still supports `TELEGRAM_PROXY_URL` and gives it priority when set.
 
 ## Service Management
 

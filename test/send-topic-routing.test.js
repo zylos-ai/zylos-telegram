@@ -175,7 +175,10 @@ describe('send.js forum topic routing', () => {
   it('text: keeps the token, proxy and body in the stdin config', async () => {
     const text = 'private "chat" text\\with\nnewline';
     const proxy = 'http://proxy-user:proxy-secret@proxy.local:8080';
-    const result = await runSend('-100', text, { TELEGRAM_PROXY_URL: proxy });
+    const result = await runSend('-100', text, {
+      TELEGRAM_PROXY_URL: proxy,
+      HTTPS_PROXY: 'http://127.0.0.1:18080',
+    });
     expect(result.code).toBe(0);
 
     const argv = fs.readFileSync(curlLog + '.argv', 'utf8').trim().split('\n').map(line => JSON.parse(line));
@@ -233,7 +236,7 @@ describe('send.js forum topic routing', () => {
 });
 
 describe('C4 stdin delivery', () => {
-  it('passes the instance token and gateway proxy to curl on stdin', async () => {
+  it('passes the instance token and HTTPS_PROXY to curl on stdin', async () => {
     const zylosDir = path.join(root, 'instance');
     fs.renameSync(path.join(root, 'zylos'), zylosDir);
     fs.writeFileSync(path.join(zylosDir, '.env'), 'TELEGRAM_BOT_TOKEN=projected-fixture\n');

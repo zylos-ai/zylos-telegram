@@ -48,7 +48,6 @@ beforeAll(async () => {
   process.env.PM2_HOME = path.join(root, 'pm2');
   process.env.TMPDIR = path.join(root, 'tmp');
   vi.stubEnv('TELEGRAM_PROXY_URL', undefined);
-  vi.stubEnv('PROXY', undefined);
   vi.stubEnv('HTTPS_PROXY', 'http://127.0.0.1:18080');
   for (const key of ['HOME', 'ZYLOS_DIR', 'PM2_HOME', 'TMPDIR']) {
     fs.mkdirSync(process.env[key], { recursive: true });
