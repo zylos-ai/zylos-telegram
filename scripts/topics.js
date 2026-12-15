@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import { Telegraf } from 'telegraf';
-import { HttpsProxyAgent } from 'https-proxy-agent';
 import { DATA_DIR, loadConfig, getEnv } from '../src/lib/config.js';
+import { telegramBotOptions } from '../src/lib/proxy.js';
 import { appendTopics, listTopics, changeTopicState } from '../src/lib/topics.js';
 import { isGroupAllowed } from '../src/lib/auth.js';
 import { redactSecrets } from '../src/lib/redact.js';
@@ -34,8 +34,7 @@ try {
     if (!chat || !options['--topic']) throw new Error('Expected --chat and --topic');
     const token = getEnv('TELEGRAM_BOT_TOKEN');
     if (!token) throw new Error('TELEGRAM_BOT_TOKEN not set');
-    const proxy = getEnv('TELEGRAM_PROXY_URL');
-    const bot = new Telegraf(token, proxy ? { telegram: { agent: new HttpsProxyAgent(proxy) } } : {});
+    const bot = new Telegraf(token, telegramBotOptions());
     result = await changeTopicState(config, bot.telegram, DATA_DIR, chat, Number(options['--topic']), command);
   } else throw new Error('Usage: topics.js list --chat <id> [--state open|closed] | import --file <json> | close|reopen --chat <id> --topic <id>');
   console.log(JSON.stringify(result));

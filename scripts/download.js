@@ -14,14 +14,15 @@
 import fs from 'fs';
 import path from 'path';
 import dotenv from 'dotenv';
+import { DATA_DIR, ENV_FILE } from '../src/lib/paths.js';
 import { redactSecrets } from '../src/lib/redact.js';
 import { curlAsync } from '../src/lib/curl.js';
 
-dotenv.config({ path: path.join(process.env.HOME, 'zylos/.env') });
+dotenv.config({ path: ENV_FILE });
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const PROXY_URL = process.env.TELEGRAM_PROXY_URL;
-const MEDIA_DIR = path.join(process.env.HOME, 'zylos/components/telegram/media');
+const MEDIA_DIR = path.join(DATA_DIR, 'media');
 
 if (!BOT_TOKEN) {
   console.error('Error: TELEGRAM_BOT_TOKEN not set in .env');

@@ -4,7 +4,6 @@
  */
 
 import { Telegraf } from 'telegraf';
-import { HttpsProxyAgent } from 'https-proxy-agent';
 import { execFile } from 'child_process';
 import http from 'http';
 import fs from 'fs';
@@ -13,6 +12,8 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 
 import { loadConfig, getEnv, DATA_DIR } from './lib/config.js';
+import { ENV_FILE, ZYLOS_DIR } from './lib/paths.js';
+import { getTelegramProxyUrl, telegramBotOptions } from './lib/proxy.js';
 import { getHistoryKey } from './lib/utils.js';
 import { getReplyToContext } from './lib/reply.js';
 import { endpointFromCtx } from './lib/endpoint.js';
@@ -48,27 +49,23 @@ let config = loadConfig();
 // Setup bot with optional proxy
 const botToken = getEnv('TELEGRAM_BOT_TOKEN');
 if (!botToken) {
-  console.error('[telegram] TELEGRAM_BOT_TOKEN not set in ~/zylos/.env');
+  console.error(`[telegram] TELEGRAM_BOT_TOKEN not available. Set it in the instance .env (${ENV_FILE}).`);
   process.exit(1);
 }
 
-const proxyUrl = getEnv('TELEGRAM_PROXY_URL');
-const botOptions = {};
+const proxyUrl = getTelegramProxyUrl();
 
 if (proxyUrl) {
   console.log(`[telegram] Using proxy: ${redactUrlCreds(proxyUrl)}`);
-  botOptions.telegram = {
-    agent: new HttpsProxyAgent(proxyUrl)
-  };
 }
 
-const bot = new Telegraf(botToken, botOptions);
+const bot = new Telegraf(botToken, telegramBotOptions(proxyUrl));
 registerTopicHandlers(bot, loadConfig, DATA_DIR);
 
-const TRANSCRIBE_SCRIPT = path.join(process.env.HOME, 'zylos/bin/transcribe');
+const TRANSCRIBE_SCRIPT = path.join(ZYLOS_DIR, 'bin', 'transcribe');
 const VOICE_ENABLED = fs.existsSync(TRANSCRIBE_SCRIPT);
 if (!VOICE_ENABLED) {
-  console.log('[telegram] Voice ASR not available (~/zylos/bin/transcribe not found) — voice messages will be rejected gracefully');
+  console.log(`[telegram] Voice ASR unavailable (${TRANSCRIBE_SCRIPT} missing). Senders will be prompted to use text.`);
 }
 
 function transcribeAudio(audioPath) {

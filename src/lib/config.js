@@ -1,19 +1,18 @@
 /**
  * Configuration loader for zylos-telegram
- * Loads from ~/zylos/.env and ~/zylos/components/telegram/config.json
+ * Loads the instance .env and the Telegram component config.
  */
 
 import fs from 'fs';
 import path from 'path';
 import dotenv from 'dotenv';
 import { deepMergeDefaults } from './utils.js';
+import { DATA_DIR, ENV_FILE } from './paths.js';
 
-// Load .env from ~/zylos/.env (not cwd which may be skill directory)
-dotenv.config({ path: path.join(process.env.HOME, 'zylos/.env') });
+dotenv.config({ path: ENV_FILE });
 
-const HOME = process.env.HOME;
-export const CONFIG_PATH = path.join(HOME, 'zylos/components/telegram/config.json');
-export const DATA_DIR = path.join(HOME, 'zylos/components/telegram');
+export { DATA_DIR };
+export const CONFIG_PATH = path.join(DATA_DIR, 'config.json');
 
 export const DEFAULT_CONFIG = {
   enabled: true,
