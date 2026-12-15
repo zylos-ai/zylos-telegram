@@ -164,7 +164,11 @@ TELEGRAM_BOT_TOKEN=123456:ABC-DEF...
 TELEGRAM_PROXY_URL=http://your-proxy-host:port
 ```
 
-In sandbox mode, set the HTTP(S) proxy URL as `PROXY` in the host instance `.env` for the Core gateway. `TELEGRAM_PROXY_URL` applies only to host mode.
+Set `PROXY` to the upstream HTTP(S) proxy URL in the host instance `.env` for either mode.
+In host mode, Telegram uses the first non-empty value in this order:
+`TELEGRAM_PROXY_URL`, `PROXY`, `HTTPS_PROXY`, `https_proxy`.
+In sandbox mode, the Core gateway uses the host's `PROXY` as its upstream.
+`TELEGRAM_PROXY_URL` applies only in host mode.
 
 ## Service Management
 

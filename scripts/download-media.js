@@ -13,11 +13,12 @@ import dotenv from 'dotenv';
 import { DATA_DIR, ENV_FILE } from '../src/lib/paths.js';
 import { redactSecrets } from '../src/lib/redact.js';
 import { curlSync } from '../src/lib/curl.js';
+import { getTelegramProxyUrl } from '../src/lib/proxy.js';
 
 dotenv.config({ path: ENV_FILE });
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
-const PROXY_URL = process.env.TELEGRAM_PROXY_URL || '';
+const PROXY_URL = getTelegramProxyUrl();
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
 
 if (!BOT_TOKEN) {

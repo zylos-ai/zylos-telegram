@@ -18,10 +18,11 @@ import { markdownToHtml, hasMarkdownContent, stripHtmlTags } from '../src/lib/ma
 import { splitHtmlMessage } from '../src/lib/html-split.js';
 import { withSendRetry } from '../src/lib/send-retry.js';
 import { curlSync } from '../src/lib/curl.js';
+import { getTelegramProxyUrl } from '../src/lib/proxy.js';
 import { readOutbound } from '../src/lib/outbound.js';
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
-const PROXY_URL = process.env.TELEGRAM_PROXY_URL;
+const PROXY_URL = getTelegramProxyUrl();
 const MAX_LENGTH = 4000;
 const MAX_CAPTION_LENGTH = 1024;
 const MAX_PHOTO_BYTES = 10_000_000;

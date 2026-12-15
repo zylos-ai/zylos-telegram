@@ -51,8 +51,10 @@ With Zylos Core 1.1.0 or later, the Telegram sandbox requests access to
 Approve these permissions when enabling the sandbox.
 
 If Telegram requires an upstream proxy, set `PROXY` to its HTTP(S) URL in the
-host instance `.env`. The Core gateway uses that proxy for sandbox traffic.
-`TELEGRAM_PROXY_URL` applies to host mode.
+host instance `.env`. This works in both modes. In host mode, Telegram reads
+`TELEGRAM_PROXY_URL`, `PROXY`, `HTTPS_PROXY`, then `https_proxy`, using the
+first non-empty value. In sandbox mode, the Core gateway uses the host's
+`PROXY` as its upstream. `TELEGRAM_PROXY_URL` applies only in host mode.
 
 Voice transcription uses the instance's local `bin/transcribe` in host mode.
 In the sandbox, the bot asks users to send text when they send a voice message.
