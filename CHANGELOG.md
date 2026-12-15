@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- In host mode, when `PROXY` is set and `TELEGRAM_PROXY_URL` is unset, the bot, topics CLI, send requests, and media downloads now use `PROXY`. Previously those requests went direct or used `HTTPS_PROXY` or `https_proxy` (#117).
+
 ## [0.9.0] - 2026-12-15
 
 ### Added

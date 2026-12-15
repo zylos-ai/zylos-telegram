@@ -123,12 +123,18 @@ it('forwards the caption of a private file over the bot download limit without d
   ]);
 });
 
-it('downloads a private video and forwards its attachment through C4', async () => {
+it('downloads a private video using PROXY and forwards its attachment through C4', async () => {
+  const proxy = 'http://127.0.0.1:18082';
+  vi.stubEnv('TELEGRAM_PROXY_URL', undefined);
+  vi.stubEnv('HTTPS_PROXY', undefined);
+  vi.stubEnv('https_proxy', undefined);
+  vi.stubEnv('PROXY', proxy);
+  const writeCurlConfig = vi.fn();
   getFile.mockResolvedValue({ file_path: 'videos/fixture.mp4' });
   fixture.execFile.mockImplementation((_command, args, _options, callback) => {
     fs.writeFileSync(args[args.indexOf('-o') + 1], 'fixture video');
     callback(null);
-    return { stdin: { end() {} } };
+    return { stdin: { end: writeCurlConfig } };
   });
 
   await bot.handleUpdate({
@@ -149,6 +155,12 @@ it('downloads a private video and forwards its attachment through C4', async () 
   expect(fixture.execFile).toHaveBeenCalledOnce();
   const [command, argv] = fixture.execFile.mock.calls[0];
   expect(command).toBe('curl');
+  expect(argv.slice(0, 2)).toEqual(['-K', '-']);
+  expect(argv.join(' ')).not.toMatch(/fixture-token|127\.0\.0\.1:18082/);
+  expect(writeCurlConfig).toHaveBeenCalledExactlyOnceWith(
+    'url = "https://api.telegram.org/file/botfixture-token/videos/fixture.mp4"\n'
+    + `proxy = "${proxy}"\n`
+  );
   const localPath = argv[argv.indexOf('-o') + 1];
   expect(path.basename(localPath)).toMatch(/^video-.*\.mp4$/);
   expect(fixture.sendToC4).toHaveBeenCalledExactlyOnceWith(
