@@ -9,6 +9,7 @@ import { getEnv } from './config.js';
 import { DATA_DIR } from './paths.js';
 import { redactSecrets } from './redact.js';
 import { curlAsync } from './curl.js';
+import { getTelegramProxyUrl } from './proxy.js';
 
 export const MEDIA_DIR = path.join(DATA_DIR, 'media');
 
@@ -73,7 +74,7 @@ async function withRetry(fn, label, attempts = 3) {
  */
 export async function downloadFile(ctx, fileId, prefix = 'file') {
   const botToken = getEnv('TELEGRAM_BOT_TOKEN');
-  const proxyUrl = getEnv('TELEGRAM_PROXY_URL');
+  const proxyUrl = getTelegramProxyUrl();
 
   // Get file info from Telegram (retried — proxy TLS handshakes drop transiently)
   const file = await withRetry(async () => {

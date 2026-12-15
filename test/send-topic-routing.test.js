@@ -175,7 +175,10 @@ describe('send.js forum topic routing', () => {
   it('text: keeps the token, proxy and body in the stdin config', async () => {
     const text = 'private "chat" text\\with\nnewline';
     const proxy = 'http://proxy-user:proxy-secret@proxy.local:8080';
-    const result = await runSend('-100', text, { TELEGRAM_PROXY_URL: proxy });
+    const result = await runSend('-100', text, {
+      TELEGRAM_PROXY_URL: proxy,
+      HTTPS_PROXY: 'http://127.0.0.1:18080',
+    });
     expect(result.code).toBe(0);
 
     const argv = fs.readFileSync(curlLog + '.argv', 'utf8').trim().split('\n').map(line => JSON.parse(line));
@@ -233,19 +236,21 @@ describe('send.js forum topic routing', () => {
 });
 
 describe('C4 stdin delivery', () => {
-  it('uses the instance config and lets curl read the gateway proxy from the environment', async () => {
+  it('passes the instance token and HTTPS_PROXY to curl on stdin', async () => {
     const zylosDir = path.join(root, 'instance');
     fs.renameSync(path.join(root, 'zylos'), zylosDir);
     fs.writeFileSync(path.join(zylosDir, '.env'), 'TELEGRAM_BOT_TOKEN=projected-fixture\n');
 
     const result = await runPacket('hello', undefined, { env: {
-      ZYLOS_DIR: zylosDir, TELEGRAM_BOT_TOKEN: undefined, HTTPS_PROXY: 'http://127.0.0.1:18080',
+      ZYLOS_DIR: zylosDir, TELEGRAM_BOT_TOKEN: undefined, TELEGRAM_PROXY_URL: undefined,
+      PROXY: undefined, HTTPS_PROXY: 'http://127.0.0.1:18080',
     } });
 
     expect(result.code).toBe(0);
-    const [config] = fs.readFileSync(curlLog + '.config', 'utf8').trim().split('\n').map(JSON.parse);
+    const { argv, config } = curlCapture(0);
     expect(config).toContain('/botprojected-fixture/sendMessage');
-    expect(config).not.toMatch(/^proxy =/m);
+    expect(config).toContain('proxy = "http://127.0.0.1:18080"\n');
+    expect(argv.join(' ')).not.toMatch(/projected-fixture|127\.0\.0\.1:18080/);
   });
 
   it('sends a Core 1.0.5 packet through the ordinary text path', async () => {

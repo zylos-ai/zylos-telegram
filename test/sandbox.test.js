@@ -36,8 +36,11 @@ it.each([false, true])('runs lifecycle hooks and downloads with ZYLOS_DIR set=%s
   fs.writeFileSync(path.join(bin, 'curl'), `#!/bin/sh
 config=$(cat)
 printf '%s' "$config" | grep -q 'botprojected-fixture/' || exit 1
-printf '%s' "$config" | grep -q '^proxy =' && exit 1
+printf '%s\\n' "$config" | grep -Fxq 'proxy = "http://127.0.0.1:18080"' || exit 1
 for arg do
+  case "$arg" in
+    *projected-fixture*|*127.0.0.1:18080*) exit 1 ;;
+  esac
   if [ "$arg" = "-o" ]; then
     output=next
   elif [ "$output" = next ]; then
@@ -81,11 +84,12 @@ printf '%s' '{"ok":true,"result":{"file_path":"files/test.txt"}}'
 });
 
 it.each([
-  [undefined, 'http://127.0.0.1:18080', 'http://127.0.0.1:18081', 'http://127.0.0.1:18080/'],
-  ['http://127.0.0.1:19080', 'http://127.0.0.1:18080', undefined, 'http://127.0.0.1:19080/'],
-  [undefined, undefined, 'http://127.0.0.1:18081', 'http://127.0.0.1:18081/'],
-  [undefined, undefined, undefined, undefined],
-])('selects the topics agent with proxies %s, %s, %s', async (component, upper, lower, expected) => {
+  [undefined, undefined, 'http://127.0.0.1:18080', 'http://127.0.0.1:18081', 'http://127.0.0.1:18080/'],
+  ['http://127.0.0.1:19080', undefined, 'http://127.0.0.1:18080', undefined, 'http://127.0.0.1:19080/'],
+  [undefined, undefined, undefined, 'http://127.0.0.1:18081', 'http://127.0.0.1:18081/'],
+  [undefined, undefined, undefined, undefined, undefined],
+  [undefined, 'http://127.0.0.1:18082', undefined, undefined, undefined],
+])('selects the topics agent with proxies %s, %s, %s, %s', async (component, instanceProxy, upper, lower, expected) => {
   const instance = path.join(root, 'instance');
   const data = path.join(instance, 'components', 'telegram');
   fs.mkdirSync(data, { recursive: true });
@@ -94,6 +98,7 @@ it.each([
   vi.stubEnv('ZYLOS_DIR', instance);
   vi.stubEnv('TELEGRAM_BOT_TOKEN', 'projected-fixture');
   vi.stubEnv('TELEGRAM_PROXY_URL', component);
+  vi.stubEnv('PROXY', instanceProxy);
   vi.stubEnv('HTTPS_PROXY', upper);
   vi.stubEnv('https_proxy', lower);
   vi.spyOn(process, 'argv', 'get').mockReturnValue(['node', 'topics.js', 'close', '--chat', '-100', '--topic', '42']);
